@@ -1,0 +1,18 @@
+# Python environment
+.venv/
+__pycache__/
+*.pyc
+
+# Environment files (sensitive credentials)
+.env
+
+# Lock files
+uv.lock
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+*.log
+
+# Nested duplicate repo (has its own .git)
+expanse-tracker-API/
