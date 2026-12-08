@@ -6,8 +6,23 @@ Main application entry point.
 import os
 from dotenv import load_dotenv
 
-# Load environment variables
-load_dotenv()
+# Load environment variables from the backend directory
+dotenv_path = os.path.join(os.path.dirname(os.path.dirname(__file__)), '.env')
+load_dotenv(dotenv_path)
+
+# Verify environment variables are loaded
+if not os.getenv('MONGODB_URI'):
+    print(f"WARNING: MONGODB_URI not found in environment!")
+    print(f"Looking in: {dotenv_path}")
+    if os.path.exists(dotenv_path):
+        print("Available environment variables:")
+        with open(dotenv_path) as f:
+            for line in f:
+                if line.strip() and not line.startswith('#'):
+                    print(f"  {line.strip()}")
+    else:
+        print(f".env file not found at {dotenv_path}")
+        exit(1)
 
 # Import the application factory
 from app import create_app
