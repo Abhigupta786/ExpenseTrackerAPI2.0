@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: expense-tracker-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    # MUST be wsgi:app, not app:app -- `app` collides (app.py vs app/ package)
+    startCommand: gunicorn -w 2 -b 0.0.0.0:$PORT wsgi:app
+    healthCheckPath: /api/v1/auth/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: ENVIRONMENT
+        value: production
+      - key: DEBUG
+        value: "False"
+      # Set these in the Render dashboard (never commit real values):
+      #   MONGODB_URI, SECRET_KEY, CORS_ORIGINS, REDIS_URL (optional)
+      - key: MONGODB_URI
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: CORS_ORIGINS
+        sync: false
