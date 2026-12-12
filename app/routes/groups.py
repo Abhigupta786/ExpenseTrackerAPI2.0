@@ -255,7 +255,8 @@ def update_group(group_id):
         Authorization: Bearer <access_token>
     Request body:
         {
-            "name": "string" (optional)
+            "name": "string" (optional),
+            "members": ["username1", "username2"] (optional) - requests to add as members
         }
 
     Returns:
@@ -263,7 +264,8 @@ def update_group(group_id):
             "success": true,
             "message": "Group updated successfully",
             "data": {
-                "group": {...}
+                "group": {...},
+                "invitations_sent": [...]
             }
         }
     """
@@ -275,7 +277,7 @@ def update_group(group_id):
         if not ObjectId.is_valid(group_id):
             return APIResponse.bad_request("Invalid group ID")
 
-        username = request.user['username']
+        current_user = request.user['username']
 
         # Get group
         group_data = current_app.groups_collection.find_one({'_id': ObjectId(group_id)})
@@ -283,8 +285,53 @@ def update_group(group_id):
             return APIResponse.not_found("Group not found")
 
         # Check if user is the owner
-        if group_data.get('owner') != username:
+        if group_data.get('owner') != current_user:
             return APIResponse.forbidden("Only group owner can update group")
+
+        # Process member additions - send invitations instead of direct addition
+        new_members_request = request.json.get('members')
+        invitations_to_send = []
+
+        if new_members_request:
+            # Validate members is a list
+            if not isinstance(new_members_request, list):
+                return APIResponse.bad_request("members must be a list of usernames")
+
+            for username_to_invite in new_members_request:
+                username = (username_to_invite or '').strip()
+                if not username or username == current_user:
+                    continue
+
+                # Skip if user is already a member
+                if username in group_data.get('members', []):
+                    continue
+
+                # Check if user exists
+                invitee_user = current_app.users_collection.find_one({'username': username})
+                if not invitee_user:
+                    continue
+
+                # Create invitation
+                invitation = GroupInvitation(
+                    invite_id=str(uuid.uuid4()),
+                    inviter_username=current_user,
+                    invitee_username=username,
+                    invitee_user_id=str(invitee_user['_id'])
+                )
+
+                # Add invitation to group
+                group = Group.from_dict(group_data)
+                success, _ = group.add_invitation(invitation)
+                if success:
+                    invitations_to_send.append(invitation.to_dict())
+
+            if invitations_to_send:
+                # Update group with new invitations
+                current_app.groups_collection.update_one(
+                    {'_id': ObjectId(group_id)},
+                    {'$set': group.to_dict()}
+                )
+                group_data = group.to_dict()
 
         # Check if group name is being updated
         new_name = request.json.get('name')
@@ -297,7 +344,7 @@ def update_group(group_id):
             if existing_group:
                 return APIResponse.conflict("Group name already exists")
 
-        # Update group
+        # Update group with name if changed
         update_data = {}
         if new_name:
             update_data['groupName'] = new_name
@@ -316,7 +363,10 @@ def update_group(group_id):
         updated_group_data = current_app.groups_collection.find_one({'_id': ObjectId(group_id)})
         group = Group.from_dict(updated_group_data)
 
-        return APIResponse.success({'group': group.to_api_response()}, "Group updated successfully")
+        return APIResponse.success({
+            'group': group.to_api_response(),
+            'invitations_sent': invitations_to_send
+        }, "Group updated successfully")
 
     except Exception as e:
         current_app.logger.error(f"Update group error: {e}")
