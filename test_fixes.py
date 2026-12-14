@@ -7,6 +7,12 @@ import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+# Windows cp1252 consoles can't encode ✓/❌ — force UTF-8 output
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
 from app.models.user import User
 from app.models.expense import Expense, ExpenseShare
 from app.models.group import Group, GroupInvitation, JoinRequest
