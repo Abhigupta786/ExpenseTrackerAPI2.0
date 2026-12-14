@@ -7,6 +7,12 @@ import os
 import sys
 from dotenv import load_dotenv
 
+# Windows cp1252 consoles can't encode ✓/✗ — force UTF-8 output
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
 # Load environment variables from the backend directory
 dotenv_path = os.path.join(os.path.dirname(__file__), '.env')
 load_dotenv(dotenv_path)
